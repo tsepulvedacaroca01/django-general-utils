@@ -110,7 +110,10 @@ class ModelBaseV2Meta(ModelBase):
             if _func is not None:
                 try:
                     _add_method = issubclass(get_type_hints(_func).get('return'), (int, float))
-                except (NameError, TypeError):
+                except (NameError, TypeError, AttributeError):
+                    # AttributeError: from Python 3.14 annotations are evaluated lazily with the class
+                    # namespace in scope, so `uuid.UUID` can resolve `uuid` to the model's own `uuid` field
+                    # (a DeferredAttribute) instead of the module. An unresolvable hint just means no helper.
                     pass
             else:
                 _add_method = isinstance(

@@ -54,8 +54,10 @@ _original_from_db = DjangoModel.from_db.__func__
 
 
 @classmethod
-def _from_db_with_tracker_resync(cls, db, field_names, values):
-    instance = _original_from_db(cls, db, field_names, values)
+def _from_db_with_tracker_resync(cls, db, field_names, values, *args, **kwargs):
+    # Extra arguments are forwarded untouched: Django 6.1 added a keyword-only
+    # `fetch_mode` to `Model.from_db`, and later versions may add more.
+    instance = _original_from_db(cls, db, field_names, values, *args, **kwargs)
     tracker = getattr(instance, 'tracker', None)
 
     if tracker is not None:

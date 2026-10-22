@@ -1,4 +1,6 @@
 import unittest
+import uuid
+from typing import Union
 
 import django
 from django.conf import settings
@@ -46,6 +48,24 @@ class BaseV3TestModel(BaseV3):
         # over `ordering` from the abstract base — a fresh Meta wouldn't inherit it.
         app_label = 'tests'
         db_table = 'test_base_v3_model'
+
+
+class BaseV3AnnotationShadowModel(BaseV3):
+    """
+    Regression: a property annotated `uuid.UUID` on a model whose own `uuid` field shadows the
+    module. On Python 3.14 (lazy annotations) the metaclass crashed with AttributeError while
+    inspecting the return hint, so merely defining the class used to blow up.
+    """
+
+    _ID_AS_CODE_PREFIX_ = 'BSH-'
+
+    @property
+    def reference_id(self) -> Union[uuid.UUID, None]:
+        return None
+
+    class Meta(BaseV3.Meta):
+        app_label = 'tests'
+        db_table = 'test_base_v3_annotation_shadow_model'
 
 
 class BaseV3Tests(unittest.TestCase):
@@ -102,6 +122,9 @@ class BaseV3Tests(unittest.TestCase):
 
         self.assertTrue(hasattr(instance, 'get_price_format_decimal'))
         self.assertTrue(hasattr(instance, 'get_price_format_currency'))
+
+    def test_property_annotation_shadowed_by_a_field_does_not_break_the_metaclass(self):
+        self.assertFalse(hasattr(BaseV3AnnotationShadowModel, 'get_reference_id_format_decimal'))
 
     def test_field_tracker_is_present(self):
         instance = BaseV3TestModel.objects.create(name='first')

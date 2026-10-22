@@ -11,11 +11,15 @@ class FormattedNumberField(models.Field):
 
         locale = 'es_CL'
 
+        # Unbound functions on purpose: both helpers read `getattr(self, attr_name)` expecting
+        # `self` to be the model instance. `partialmethod` over a bound method (`self._get_...`)
+        # only did that up to Python 3.12; from 3.13 it passes the instance as an extra
+        # positional argument and fails with "multiple values for argument 'attr_name'".
         setattr(
             cls,
             'get_%s_format_decimal' % name,
             partialmethod(
-                self._get_format_decimal,
+                type(self)._get_format_decimal,
                 attr_name=name,
                 locale=locale
             ),
@@ -25,7 +29,7 @@ class FormattedNumberField(models.Field):
             cls,
             'get_%s_format_currency' % name,
             partialmethod(
-                self._get_format_currency,
+                type(self)._get_format_currency,
                 attr_name=name,
                 locale=locale
             ),
