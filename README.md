@@ -10,8 +10,8 @@ test, y más. No es un proyecto Django en sí mismo — se instala como dependen
 
 ## Requisitos
 
-- Python ≥ 3.9
-- Django ≥ 4.2.4, < 5.0
+- Python ≥ 3.9 (suite verificada en 3.11–3.14; Django ≥ 6 exige Python ≥ 3.12)
+- Django ≥ 4.2.4, < 6.2 (suite verificada en Django 5.2, 6.0 y 6.1; 4.2 sin verificar — `docs/03-actualizacion-dependencias.md`)
 - PostgreSQL (para los features Postgres-only mencionados arriba)
 
 Ver `pyproject.toml` para la lista completa de dependencias.

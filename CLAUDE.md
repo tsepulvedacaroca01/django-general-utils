@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Guía para trabajar en este repo con Claude Code. Ver también `docs/00-contexto-libreria.md` (contexto
-completo), `docs/01-tests.md` (convenciones de tests) y `docs/02-python-style.md` (estilo/ruff) — este
+completo), `docs/01-tests.md` (convenciones de tests) y `docs/02-python-style.md` (estilo/ruff) y, para subir Django/Python y publicar, `docs/03-actualizacion-dependencias.md` (el
+tope de Django de este repo **manda sobre los consumidores**) — este
 archivo es un resumen orientado a acción, no reemplaza esos docs.
 
 ## Qué es este repo
@@ -370,7 +371,7 @@ cualquier backend) en vez de `None`. `constraint_sql()`/`remove_sql()` quedan si
 sites sí filtran correctamente.
 
 **Por qué no hay test de integración end-to-end para esto en este repo:** el campo (Django 4.2.30,
-la versión que resuelve el `uv.lock` de este repo dentro del rango declarado `Django>=4.2.4,<=6.0.7`)
+la versión que resuelve el `uv.lock` de este repo dentro del rango declarado `Django>=4.2.4,<6.2`; desde 2026-10-22 el lock resuelve también 5.2 y 6.1 según la versión de Python)
 no tiene la rama vulnerable — su `table_sql()` solo conoce el camino `constraint_sql()` inline,
 filtrado por truthiness, sin ninguna rama `if params:`/`deferred_sql.append(create_sql(...))` — y
 tampoco existe `models.GeneratedField` antes de Django 5.0. Reproducir el escenario real requeriría
