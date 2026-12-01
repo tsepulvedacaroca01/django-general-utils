@@ -189,6 +189,39 @@ diferencia de `tests/test_constraints_pure.py::CheckFlowStatusConstraintTests`) 
 real, incluyendo el escenario end-to-end (`initial_statuses` rechazado incluso cuando el campo solo se
 setea en el constructor) y el resync tras `from_db`.
 
+### Costo del tracker por instancia (misma semántica, menos trabajo)
+
+Todo modelo concreto rastrea TODAS sus columnas, y `model_utils` paga ese rastreo en cada instancia
+cargada: una lista con relaciones (`select_related`/`Prefetch`) hidrata miles de instancias por página.
+Medido en flowbid (250 cotizaciones con sus relaciones, ~1 800 instancias, ~25 000 campos rastreados), el
+tracker era ~45 % de la request. El mismo parche (`models/_field_tracker_patch.py`) ahora evita dos
+costos sin cambiar nada observable:
+
+- `DescriptorWrapper.__get__`/`__set__` de `model_utils` (instalado en la clase por cada campo rastreado)
+  llamaban a `instance.get_deferred_fields()` en cada lectura/escritura — O(columnas) por acceso. Un
+  campo cargado está en `instance.__dict__` y por definición no está diferido, así que se mira ahí y solo
+  los diferidos se delegan al método original.
+- `set_saved_fields()` ya no hace `deepcopy` de los valores inmutables (`type(v) in …`, tipo EXACTO: una
+  subclase, un `list`/`dict`/`set` o un `FieldFile` siguen copiándose, así que mutar un JSON en sitio
+  sigue sin alterar el valor «guardado»).
+
+`_use_fast_tracker(False)` restaura el comportamiento original de `model_utils` (lo usan los tests y se puede llamar
+en proceso para medir apagado/encendido). Interruptor de despliegue: `settings.FAST_FIELD_TRACKER` (por defecto
+`True`, se lee una sola vez al importar `models`); un consumidor lo alimenta desde su entorno y con `False`
+vuelve al comportamiento original sin tocar código — es la vuelta atrás si algo raro aparece en producción.
+`tests/test_field_tracker_perf.py` compara el estado observable del tracker (`has_changed`, `previous`,
+`saved_data`, `changed`) con y sin las optimizaciones en 11 escenarios (instancia nueva, cargada,
+`only()`/`defer()`, asignación de un campo diferido, `save()`, `refresh_from_db(fields=…)`, FK por
+`attname`, contexto `tracker(...)`) y fija con un spy que leer un campo cargado no toca
+`get_deferred_fields()`. Si `model_utils` cambia la firma de `DescriptorWrapper`, esa parte se omite en
+silencio (`_descriptor_wrapper_is_patchable()`); la de `set_saved_fields` no depende de ello.
+
+Lo que NO se hizo a propósito: cambiar el valor por defecto a «rastrear solo lo que piden las
+constraints». Es un cambio de semántica (`tracker.has_changed()` de un campo no rastreado lanza
+`FieldError`) y hay consumidores que leen el tracker de campos que ningún `Meta` declara (gms-django,
+shipped-django…). Con las dos optimizaciones de arriba, acotar los campos aportó solo ~4 % más sobre la
+misma request — ver el análisis en flowbid `docs/performance_audit_queries.md`.
+
 ## Guard `BaseModel` en `get_extra_restriction` (FK/O2O)
 
 `fields/foreign_key.py::ForeignKey.get_extra_restriction` y
