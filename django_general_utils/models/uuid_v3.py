@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.db.models import Value
 from django.db.models.functions import Cast, Concat, Length, Repeat
@@ -93,3 +94,19 @@ class UUIDModelV3(UUIDModelV2):
         for obj in objs:
             if obj.id is not None and not obj.id_as_code:
                 obj.id_as_code = cls._build_id_as_code(obj.id)
+
+    def _get_unique_checks(self, exclude=None, include_meta_constraints=False):
+        unique_checks, date_checks = super()._get_unique_checks(
+            exclude=exclude,
+            include_meta_constraints=include_meta_constraints,
+        )
+
+        if self._state.adding and getattr(settings, 'SKIP_UUID_PK_UNIQUE_CHECK_ON_INSERT', True):
+            pk_name = self._meta.pk.name
+            unique_checks = [
+                check
+                for check in unique_checks
+                if not (check[0] is self.__class__ and check[1] == (pk_name,))
+            ]
+
+        return unique_checks, date_checks

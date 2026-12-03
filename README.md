@@ -84,6 +84,10 @@ Igual que `UUIDModelV2`, con dos cambios:
   anotada en cada query como en `UUIDModelV2`/`UUIDModel`. Se puebla **automáticamente** dondequiera que se
   resuelve `id` — creación individual (`.save()`), `id` preseteado a mano, retry ante colisión de `id`, y
   `bulk_create()` — así que no hay que llamar nada a mano en el flujo normal.
+- **`SKIP_UUID_PK_UNIQUE_CHECK_ON_INSERT`** (por defecto `True`): cuando `self._state.adding` es verdadero,
+  `UUIDModelV3._get_unique_checks` omite el `SELECT` redundante de unicidad sobre la PK UUIDv7 en cada
+  inserción (el índice `PRIMARY KEY` de la base ya garantiza unicidad); poner `False` en `settings` restaura
+  la consulta previa de Django.
 
 Si cambiás `_ID_AS_CODE_PREFIX_`/`_ID_AS_CODE_SUFFIX_`/`_ID_AS_CODE_LENGTH_` en un modelo concreto después
 de tener filas existentes, esas filas quedan con el `id_as_code` viejo — correr el comando

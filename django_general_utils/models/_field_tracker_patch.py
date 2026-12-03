@@ -67,12 +67,41 @@ from uuid import UUID
 
 from django.conf import settings
 from django.db.models import Model as DjangoModel
+from django.db.models.fields.related_descriptors import ForeignKeyDeferredAttribute
+from django.db.models.query_utils import DeferredAttribute
 from model_utils import tracker as _model_utils_tracker
 from model_utils.tracker import FieldInstanceTracker, lightweight_deepcopy
 
 _ATOMIC_TYPES = frozenset(
     {str, int, float, bool, bytes, type(None), Decimal, UUID, date, datetime, time, timedelta}
 )
+_PASSTHROUGH_DESCRIPTORS = frozenset({DeferredAttribute, ForeignKeyDeferredAttribute})
+_DIRECT_DICT_CACHE: dict[tuple[type, tuple[str, ...]], dict[str, tuple[str, bool]]] = {}
+
+
+def _field_access_plan(tracker) -> dict[str, tuple[str, bool]]:
+    """Map tracked field name -> (attname, safe_to_read_from_instance_dict)."""
+    cls = tracker.instance.__class__
+    cache_key = (cls, tuple(tracker.field_map))
+    plan = _DIRECT_DICT_CACHE.get(cache_key)
+
+    if plan is not None:
+        return plan
+
+    plan = {}
+
+    for field, attr in tracker.field_map.items():
+        desc = getattr(cls, attr, None)
+
+        if _DescriptorWrapper is not None and isinstance(desc, _DescriptorWrapper):
+            desc = desc.descriptor
+
+        is_passthrough = type(desc) in _PASSTHROUGH_DESCRIPTORS
+        plan[field] = (attr, is_passthrough)
+
+    _DIRECT_DICT_CACHE[cache_key] = plan
+
+    return plan
 
 
 def _snapshot_value_original(value):
@@ -87,12 +116,36 @@ def _snapshot_value_fast(value):
 
 
 _snapshot_value = _snapshot_value_fast
+_FAST_TRACKER_ACTIVE = True
 
 
 def _set_saved_fields(self, fields=None):
     if self.instance._state.adding:
         self.saved_data = {}
-    elif fields is None:
+
+        return
+
+    if fields is None:
+        if _FAST_TRACKER_ACTIVE:
+            inst_dict = self.instance.__dict__
+            saved = {}
+            deferred = None
+            snapshot = _snapshot_value
+
+            for field, (attr, is_passthrough) in _field_access_plan(self).items():
+                if is_passthrough and attr in inst_dict:
+                    saved[field] = snapshot(inst_dict[attr])
+                else:
+                    if deferred is None:
+                        deferred = self.deferred_fields
+
+                    if field not in deferred:
+                        saved[field] = snapshot(getattr(self.instance, attr))
+
+            self.saved_data = saved
+
+            return
+
         self.saved_data = self.current()
     else:
         self.saved_data.update(**self.current(fields=fields))
@@ -149,8 +202,9 @@ def _fast_descriptor_set(self, instance, value):
 
 def _use_fast_tracker(enabled=True):
     """Switches the optimizations on/off (tests compare both); they are on at import time."""
-    global _snapshot_value
+    global _snapshot_value, _FAST_TRACKER_ACTIVE
 
+    _FAST_TRACKER_ACTIVE = bool(enabled)
     _snapshot_value = _snapshot_value_fast if enabled else _snapshot_value_original
 
     if _PATCH_DESCRIPTOR_WRAPPER:

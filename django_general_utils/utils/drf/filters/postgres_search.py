@@ -2,7 +2,7 @@ from nested_multipart_parser import NestedParser
 from rest_framework import filters
 from rest_framework.settings import api_settings
 
-from ....utils.postgres import PostgresSearchV2, PostgresSearch
+from ....utils.postgres import PostgresSearch, PostgresSearchV2
 
 
 class PostgresSearchFilter(filters.BaseFilterBackend):
@@ -71,12 +71,22 @@ class PostgresSearchFilter(filters.BaseFilterBackend):
         return getattr(view, self.search_param_attribute, api_settings.SEARCH_PARAM)
 
     def get_search_terms(self, request, view) -> str | None:
-        parser = NestedParser(request.query_params, {'querydict': False})
+        qp = request.query_params
+
+        if not qp:
+            return None
+
+        search_param = self.get_search_param(view)
+
+        if not any('[' in k for k in qp):
+            return qp.get(search_param, None)
+
+        parser = NestedParser(qp, {'querydict': False})
 
         if not parser.is_valid():
             return None
 
-        return parser.validate_data.get(self.get_search_param(view), None)
+        return parser.validate_data.get(search_param, None)
 
     def get_search_version(self, view) -> str:
         return getattr(view, self.search_version_attribute, 'V1')

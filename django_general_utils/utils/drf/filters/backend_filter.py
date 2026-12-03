@@ -1,7 +1,7 @@
-from django.db.models import F, Count, Q
+from typing import Optional
+
 from nested_multipart_parser import NestedParser
 from rest_framework import filters, serializers
-from typing import Tuple, Optional
 
 from ....utils import str_to_boolean
 
@@ -15,15 +15,19 @@ class BackendFilter(filters.BaseFilterBackend):
     def filter_queryset(self, request, queryset, view):
         filter_fields = self.get_filter_fields(view)
         exclude_filter_fields = self.get_filter_exclude_fields(view)
+
+        if len(filter_fields) == 0 and len(exclude_filter_fields) == 0:
+            return queryset
+
+        if not request.query_params:
+            return queryset
+
         search_terms = self.get_query_params(request)
 
         if not search_terms:
             return queryset
 
         serializer_class = self.get_serializer_filter_fields(view)
-
-        if len(filter_fields) == 0 and len(exclude_filter_fields) == 0:
-            return queryset
 
         if serializer_class:
             serializer = serializer_class(data=search_terms)
@@ -57,7 +61,15 @@ class BackendFilter(filters.BaseFilterBackend):
         return getattr(view, self.serializer_filter_attribute, None)
 
     def get_query_params(self, request) -> dict:
-        parser = NestedParser(request.query_params, {'querydict': False})
+        qp = request.query_params
+
+        if not qp:
+            return {}
+
+        if not any('[' in k for k in qp):
+            return qp.dict()
+
+        parser = NestedParser(qp, {'querydict': False})
 
         if not parser.is_valid():
             return {}

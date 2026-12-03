@@ -205,7 +205,8 @@ class UUIDModelV2(models.Model):
         Set created_by field.
         @param user:
         """
-        if self.created_by is not None:
+        # Check the raw FK id first so assigning ``created_by_id`` does not trigger a query.
+        if self.created_by_id is not None:
             return None
 
         if user is not None:

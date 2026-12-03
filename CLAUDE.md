@@ -215,6 +215,12 @@ vuelve al comportamiento original sin tocar código — es la vuelta atrás si a
 `attname`, contexto `tracker(...)`) y fija con un spy que leer un campo cargado no toca
 `get_deferred_fields()`. Si `model_utils` cambia la firma de `DescriptorWrapper`, esa parte se omite en
 silencio (`_descriptor_wrapper_is_patchable()`); la de `set_saved_fields` no depende de ello.
+- Optimizaciones adicionales de `feature/rendimiento-general` (`tests/test_perf_improvements.py`):
+  - `_field_tracker_patch.py`: `_set_saved_fields(fields=None)` lee los atributos passthrough (`DeferredAttribute`, `ForeignKeyDeferredAttribute`) directo de `instance.__dict__` mediante un plan cacheado por `(cls, tuple(tracker.field_map))`, activado por `_FAST_TRACKER_ACTIVE` / `settings.FAST_FIELD_TRACKER`.
+  - `QueryParser` (`utils/rest_ql/dynamic_fields_mixin.py`, `utils/drf/fields/lazy_ref_field.py`, `utils/drf/fields/nested_primary_key_related_field.py`): cache LRU (`@lru_cache(maxsize=256)` + `copy.deepcopy`) y fast-path directo para `'{*}'`.
+  - `NestedParser` (`utils/drf/filters/backend_filter.py`, `utils/drf/filters/postgres_search.py`): retornos tempranos sin filtros y bypass con `qp.dict()` / `qp.get(search_param, None)` cuando ninguna key contiene `'['`.
+  - `UUIDModelV2.set_created_by` (`models/uuid_v2.py`): valida `self.created_by_id is not None` antes de tocar el descriptor FK.
+  - `UUIDModelV3._get_unique_checks` (`models/uuid_v3.py`): en `self._state.adding`, omite el chequeo redundante de unicidad sobre la PK (`(cls, (pk_name,))`) cuando `getattr(settings, "SKIP_UUID_PK_UNIQUE_CHECK_ON_INSERT", True)` está activo (`False` restaura el `SELECT` previo al `INSERT`).
 
 Lo que NO se hizo a propósito: cambiar el valor por defecto a «rastrear solo lo que piden las
 constraints». Es un cambio de semántica (`tracker.has_changed()` de un campo no rastreado lanza

@@ -1,5 +1,5 @@
 from django.utils.module_loading import import_string
-from django_restql.parser import QueryParser
+from django_restql.parser import Query
 from rest_framework import serializers
 from rest_framework.serializers import LIST_SERIALIZER_KWARGS, LIST_SERIALIZER_KWARGS_REMOVE
 
@@ -80,8 +80,13 @@ class LazyRefSerializerField(CachedChildSerializerMixin, DynamicFieldsMixin, ser
         parsed_query = restql_nested_parsed_queries.get(self.field_name, None)
 
         if parsed_query is None:
-            parser = QueryParser()
-            parsed_query = parser.parse('{*}')
+            parsed_query = Query(
+                field_name=None,
+                included_fields=['*'],
+                excluded_fields=[],
+                aliases={},
+                arguments={},
+            )
 
         return serializer_class(
             **(kwargs | self.extra_kwargs | {
