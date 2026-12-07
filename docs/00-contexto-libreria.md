@@ -22,24 +22,21 @@ sobre sqlite en memoria: la lógica específica de Postgres se desactiva sola en
 
 ---
 
-## Qué partes de `01-tests.md` y `02-python-style.md` aplican tal cual
+## Convenciones aplicables (`django-standards`)
 
-- Estilo general (`02`): ruff, orden de imports, reglas de línea en blanco, regla de docstrings.
-- Nota de `ValidationError` vs `IntegrityError` (`01`): `BaseModel`/`BaseV2`/`BaseV3` llaman `full_clean()`
-  antes de guardar, igual que en el proyecto de origen de esas convenciones.
-- `return None` explícito al final de cada test.
+Este repositorio sigue las skills **`django-library`** (patrones de librerías instalables, tests SQLite in-memory, compatibilidad multi-versión, shims PEP 562) y **`django-core`** *(solo estilo Python/Ruff, git/commits y actualización de dependencias)*.
 
-## Qué partes NO aplican (fueron escritas para un proyecto consumidor, ej. GMS)
+### Qué aplica tal cual en esta librería
 
-- `factory_boy` + `pytest_factoryboy.register()`, fixtures `<algo>_factory` autogeneradas,
-  `conftest.py` por app, `main.utils.tests.fixtures`, `request_factory`, `login`, `mock_user_create` —
-  esos fixtures viven en el proyecto consumidor, no en esta librería.
-- `TestViewSets` / `TestSerializers` / `TestServices` — este repo no tiene viewsets, serializers ni
-  services propios que testear.
-- `pytest.ini` con `DJANGO_SETTINGS_MODULE = main.settings` / `addopts = --no-migrations` — no aplica,
-  acá no hay un settings module real para pytest-django (ver siguiente sección).
-- La referencia a `docs/00-proyecto-gms.md` que aparece en `01-tests.md` (sección `ProductStock`) es de
-  ese otro proyecto; no existe equivalente acá.
+- **Estilo general (`django-core`):** ruff (`select = ["E", "F", "I", "B"]`, `line-length = 120`), orden de imports, línea en blanco antes de bloques de control/`return`, docstrings solo cuando el WHY no es obvio.
+- **`ValidationError` vs `IntegrityError`:** `BaseModel`/`BaseV2`/`BaseV3` llaman `full_clean()` antes de guardar.
+- **`return None` explícito** al final de cada test.
+
+### Qué NO aplica de `django-core` (es propio de proyectos consumidores)
+
+- `factory_boy` + `pytest_factoryboy.register()`, fixtures `<algo>_factory` autogeneradas, `conftest.py` por app, `main.utils.tests.fixtures`, `request_factory`, `login`, `mock_user_create` — esos fixtures viven en cada proyecto consumidor, no en esta librería.
+- `TestViewSets` / `TestSerializers` / `TestServices` — este repo no tiene viewsets, serializers ni services de negocio propios.
+- `pytest-django` / `DJANGO_SETTINGS_MODULE = main.settings` / `addopts = --no-migrations` — no aplica, acá Django se configura manualmente por archivo de test (ver siguiente sección).
 
 ---
 
@@ -142,7 +139,7 @@ call_command('migrate', 'auth', verbosity=0)
 ```
 
 Los tests hoy son `unittest.TestCase`, no clases pytest con inner classes (`TestFactories`,
-`TestProperties`, etc.) — ese patrón de `01-tests.md` asume un modelo concreto real con una factory
+`TestProperties`, etc.) — ese patrón de `django-core` asume un modelo concreto real con una factory
 registrada, algo que no existe en esta librería. Si en el futuro este repo gana modelos concretos reales
 (por ejemplo tests de integración contra Postgres), ahí sí tiene sentido adoptar factories + inner
 classes para esos casos puntuales.
