@@ -24,7 +24,7 @@ changes* y *Features removed*) con estos puntos en mente:
 | Metaclase que lee anotaciones | `models/base_v2.py::_add_formated_number` | Python 3.14 evalúa las anotaciones de forma diferida y con el *namespace* de la clase a la vista: `-> uuid.UUID` en un modelo resolvía `uuid` al campo `uuid` (un `DeferredAttribute`) y fallaba con `AttributeError`. El `except` solo cubría `NameError, TypeError`; ahora también `AttributeError` (una anotación irresoluble solo significa "no agregar el helper"). Hay un modelo de regresión en `tests/test_base_v3.py`. |
 | `functools.partialmethod` | `models/fields/formated_number_field.py` | Desde Python 3.13, `partialmethod(self.metodo_ligado, …)` pasa la instancia como argumento posicional extra y falla con *multiple values for argument 'attr_name'* (en 3.12 funcionaba por casualidad). Se pasa la función sin ligar (`type(self).metodo`). |
 | Agregados con `template` | (ninguno aquí) | Django 6.0: un `Aggregate` con `template` propio debe incluir `%(filter)s` o ignora `filter=`. Hoy esta librería no define agregados; si se agrega uno, va con test de `filter=`. |
-| `SchemaEditor` / constraints | `constraints/*.py` | Ver las notas de `CLAUDE.md` sobre `create_sql()`; revisar que `table_sql()`/`constraint_sql()` sigan teniendo los mismos hooks. |
+| `SchemaEditor` / constraints | `constraints/*.py` | Ver las notas de `docs/01-arquitectura-interna.md` sobre `create_sql()`; revisar que `table_sql()`/`constraint_sql()` sigan teniendo los mismos hooks. |
 
 ## 2. Preparación
 
@@ -32,7 +32,7 @@ changes* y *Features removed*) con estos puntos en mente:
   árbol principal puede estar en uso.
 - `uv` está instalado en el host o se copia de una imagen de proyecto (`docker cp <contenedor>:/bin/uv /tmp/uvbin`).
   `uv lock` solo escribe `uv.lock` y necesita red.
-- **Todo corre en Docker** (`CLAUDE.md`). El `Dockerfile` de desarrollo usa `python:3.14`: un Python más viejo no puede
+- **Todo corre en Docker** (`AGENTS.md`). El `Dockerfile` de desarrollo usa `python:3.14`: un Python más viejo no puede
   instalar Django ≥ 6 (`requires-python` de Django 6.0 es 3.12).
 - Línea base: `docker run --rm -v "$PWD":/usr/src/app <imagen> bash -c "uv run --no-sync pytest -n 6 -q"` **antes** de tocar nada.
 
@@ -45,7 +45,7 @@ changes* y *Features removed*) con estos puntos en mente:
 3. Reconstruir la imagen y correr la suite. Cada rojo se arregla en el código de la librería **sin cambiar el
    comportamiento para los consumidores** (los dos parches de § 1 son compatibles hacia atrás en Python 3.9–3.14).
 4. Subir la cota inferior solo si un código nuevo exige una versión mínima de Django (no fue el caso).
-5. `ruff check`/`format` están configurados pero el código preexistente **no está limpio** (`CLAUDE.md`): no se arregla de
+5. `ruff check`/`format` están configurados pero el código preexistente **no está limpio** (`AGENTS.md`): no se arregla de
    paso. Al subir `ruff` (0.17), tener en cuenta que formatea también los bloques de código de los `.md`.
 
 ## 4. Matriz de pruebas
@@ -69,7 +69,7 @@ Resultado del 2026-10-22 (317 tests cada una): Python 3.11 + Django 5.2.18, 3.12
 funciona con 4.2 (`property 'unique' of 'IntegerField' object has no setter`); el lock lo resuelve para Python 3.9
 (sin probar). Quien necesite 4.2 debe probarlo con su propio lock.
 
-Trampas: `uv run` **reescribe `uv.lock` solo** (`CLAUDE.md`); tras correrlo en el árbol principal, `git restore uv.lock`.
+Trampas: `uv run` **reescribe `uv.lock` solo** (`AGENTS.md`); tras correrlo en el árbol principal, `git restore uv.lock`.
 En zsh `set -- $combo` no separa palabras (usar `${combo%%:*}`).
 
 ## 5. Probar un consumidor antes de publicar
@@ -90,7 +90,7 @@ publique: `uv lock -P django-general-utils -P django` y subir su cota.
 ## 6. Publicar
 
 - Los commits y el merge los decide quien mantiene el repo (convención `[FIX]`/`[IMPROVE]` del historial).
-- En el mensaje: **qué consumidores se benefician y qué tienen que hacer** (`uv lock -P django-general-utils`). `CLAUDE.md`
+- En el mensaje: **qué consumidores se benefician y qué tienen que hacer** (`uv lock -P django-general-utils`). `AGENTS.md`
   ya registra por qué importa: un proyecto que fija un commit anterior no recibe el arreglo.
 - Después de publicar, avisar (o abrir el cambio) en cada consumidor: el tope viejo lo frena hasta que actualice su lock.
 
